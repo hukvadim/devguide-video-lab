@@ -14,6 +14,7 @@ out/
 .claude/skills/*
 !.claude/skills/devguide-*/
 !.claude/skills/meta-ads-report/
+!.claude/skills/youtube-producer/
 /ElevenLabs_*.mp3
 
 # музика Mixkit (188 МБ): не в git, на новому ПК node scripts/fetch-music.mjs

@@ -3,7 +3,7 @@
 # Як працювати в цьому репо (для Claude Code)
 
 Користувач каже, яке відео треба, а ти: питаєш формат (F1–F7 з `docs/CONTENT_STRATEGY.md`) і слово-CTA, якщо їх немає, пишеш сценарій, кодиш ролик, рендериш і показуєш.
-- Скіли: `devguide-ideas` (ідея → картка → сценарій → ролик), `devguide-reel` (монтаж сирого відео), Remotion-скіли (`npm run setup:skills`).
+- Скіли: `devguide-ideas` (ідея → картка → сценарій → ролик), `devguide-reel` (монтаж сирого відео), `youtube-producer` (довгі YouTube-відео 16:9: сценарій, записи, HyperFrames, опис, Shorts), Remotion-скіли (`npm run setup:skills`).
 - Перегляд: `npm start` (Remotion Studio, localhost:3000) або `out/index.html`. Рендер: `node scripts/render-timed.mjs draft <CompositionId>` (прев'ю), потім `final`.
 - UGC-вставки з Вадимом: `docs/UGC_FLOW.md` (промпти для Flow), клипи в `public/assets/ugc/flow/`, компонент `src/system/ugc.tsx`.
 - `.env` (ключ ElevenLabs) у git не їде; без нього озвучку не генеруємо, працюємо з текстом, музикою й SFX.
