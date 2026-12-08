@@ -99,7 +99,7 @@ switch ($op) {
     $h = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" host `"$dir`""
     Set-Content $pidFile $h.Id
     if (-not (Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object CommandLine -like '*screen-take*panel.ps1*')) {
-      Start-Process powershell -WindowStyle Hidden -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"$root\panel.ps1`""
+      Start-Process conhost.exe -ArgumentList "--headless powershell -NoProfile -STA -ExecutionPolicy Bypass -File `"$root\panel.ps1`""
     }
     # wait until recorders are up (camera needs a few seconds), then the sync beep
     for ($i = 0; $i -lt 60 -and -not ((Test-Path "$dir\.procs") -and (Get-Content "$dir\.procs" -Raw)); $i++) { Start-Sleep -Milliseconds 250 }
