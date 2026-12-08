@@ -30,11 +30,8 @@ if ($op -eq 'host') {
   $phoneOk = $false; $serial = $null
   if ($useCam) {
     # Already-paired phone: try the saved endpoint, then the current port announced over mDNS (it changes after reboots). No codes needed.
-    adb connect $cfg.phone 2>&1 | Out-Null
-    if (-not (adb devices | Select-String '\s+device$')) {
-      adb mdns services 2>&1 | Select-String '_adb-tls-connect' | ForEach-Object { if ("$_" -match '(\d+\.\d+\.\d+\.\d+:\d+)') { adb connect $Matches[1] 2>&1 | Out-Null } }
-    }
-    $serial = adb devices | Select-String '^(\S+)\s+device$' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object { $_ -ne $cfg.phone } | Select-Object -First 1
+    # saved address, mDNS, then a port scan of the phone's IP (the panel's phone check, shared)
+    $serial = (& "$root\panel.ps1" -check phone) -replace '^ok ', '' | Where-Object { $_ -ne 'no' } | Select-Object -First 1
     $phoneOk = [bool]$serial
     Log $dir "camera $(if ($phoneOk) { "scrcpy-$serial" } else { 'fallback-virtual-720p' })"
   }

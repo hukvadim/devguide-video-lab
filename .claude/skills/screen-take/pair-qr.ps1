@@ -23,7 +23,8 @@ $t.Add_Tick({
   $lbl.Text = "Спаровую з $ep…"; $f.Refresh()
   $r = adb pair $ep $pass 2>&1 | Out-String
   Start-Sleep 2
-  adb mdns services 2>&1 | Select-String '_adb-tls-connect' | ForEach-Object { if ("$_" -match '(\d+\.\d+\.\d+\.\d+:\d+)') { adb connect $Matches[1] 2>&1 | Out-Null } }
-  $lbl.Text = if ($r -match 'Successfully') { 'Готово: телефон спарено й підключено. Можна закривати.' } else { "Не вийшло: $($r.Trim())" }
+  # connect right away (mDNS, then a port scan of the phone's IP); the pairing endpoint's IP is the phone's
+  if ($r -match 'Successfully') { $c = & "$PSScriptRoot\panel.ps1" -check phone; if ($c -eq 'no') { $ip = ($ep -split ':')[0]; $cfg = Get-Content "$PSScriptRoot\config.json" -Raw | ConvertFrom-Json; if (($cfg.phone -split ':')[0] -ne $ip) { $cfg.phone = "${ip}:5555"; $cfg | ConvertTo-Json | Set-Content "$PSScriptRoot\config.json" -Encoding UTF8; $c = & "$PSScriptRoot\panel.ps1" -check phone } } }
+  $lbl.Text = if ($r -notmatch 'Successfully') { "Не вийшло: $($r.Trim())" } elseif ($c -like 'ok*') { 'Готово: телефон спарено й підключено. Можна закривати.' } else { 'Спарено, але не підключилось: перевір, що «Налагодження через Wi-Fi» увімкнене' }
 })
 $t.Start(); [Windows.Forms.Application]::Run($f)

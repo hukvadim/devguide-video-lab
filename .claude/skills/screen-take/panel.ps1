@@ -6,10 +6,23 @@ param([string]$check)
 $root = $PSScriptRoot
 $cfg = Get-Content "$root\config.json" -Raw | ConvertFrom-Json
 
-if ($check -eq 'phone') {   # saved address, then the port announced over mDNS (changes after reboots)
-  adb connect $cfg.phone 2>&1 | Out-Null
-  if (-not (adb devices | Select-String '\s+device$')) { adb mdns services 2>&1 | Select-String '_adb-tls-connect' | ForEach-Object { if ("$_" -match '(\d+\.\d+\.\d+\.\d+:\d+)') { adb connect $Matches[1] 2>&1 | Out-Null } } }
-  $s = adb devices | Select-String '^(\S+)\s+device$' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object { $_ -ne $cfg.phone } | Select-Object -First 1
+if ($check -eq 'phone') {   # also used by rec.ps1 and pair-qr.ps1: prints "ok <serial>" or "no"
+  function Dev { adb devices | Select-String '^(\S+)\s+device$' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -First 1 }
+  # 1) saved address; 2) the port announced over mDNS; 3) mDNS finds nothing on this network, and the wireless-debugging
+  # port changes on every toggle/reboot, so scan the phone's IP (30000-49999, ~7 s) for the open port. The found one is saved.
+  if (-not (Dev)) { adb connect $cfg.phone 2>&1 | Out-Null }
+  if (-not (Dev)) { adb mdns services 2>&1 | Select-String '_adb-tls-connect' | ForEach-Object { if ("$_" -match '(\d+\.\d+\.\d+\.\d+:\d+)') { adb connect $Matches[1] 2>&1 | Out-Null } } }
+  $ip = ($cfg.phone -split ':')[0]
+  if (-not (Dev) -and (Test-Connection $ip -Count 1 -Quiet)) {
+    for ($b = 30000; $b -lt 50000 -and -not (Dev); $b += 2000) {
+      $socks = for ($p = $b; $p -lt $b + 2000; $p++) { $c = New-Object Net.Sockets.TcpClient; [pscustomobject]@{ p = $p; c = $c; t = $c.ConnectAsync($ip, $p) } }
+      Start-Sleep -Milliseconds 700
+      $open = @($socks | Where-Object { $_.t.Status -eq 'RanToCompletion' } | ForEach-Object p); $socks | ForEach-Object { $_.c.Dispose() }
+      foreach ($p in $open) { if ((adb connect "${ip}:$p" 2>&1 | Out-String) -match 'connected to') { break } }
+    }
+  }
+  $s = Dev
+  if ($s -match '^\d+\.\d+\.\d+\.\d+:\d+$' -and $s -ne $cfg.phone) { $cfg.phone = $s; $cfg | ConvertTo-Json | Set-Content "$root\config.json" -Encoding UTF8 }
   if ($s) { "ok $s" } else { 'no' }; exit
 }
 if ($check -eq 'mic') {   # 3 s of the configured mic into a temp wav; the panel reads its tail live for the meter
@@ -519,8 +532,8 @@ function Refresh {
   $d = TakeDir; $s = Status; $starting = Starting; $stopping = (Busy 'rec-stop') -or (Busy 'rec-discard')
   $u.scene.Content = if ($d) { "🎬  $(Split-Path $d -Leaf)  ▾" } else { 'вибери сцену ▾' }
   $u.scene.IsEnabled = $u.newScene.IsEnabled = ($s -eq 'idle') -and -not $starting
-  # phone: re-check by itself every 10 s while idle (rec.ps1 owns adb during a take)
-  if ($s -eq 'idle' -and -not $starting -and -not (Previewing) -and ((Get-Date) - $script:phoneAt).TotalSeconds -gt 10) { CheckPhone }
+  # phone: re-check by itself every 10 s while idle (30 s while missing: the fallback port scan takes ~7 s) (rec.ps1 owns adb during a take)
+  if ($s -eq 'idle' -and -not $starting -and -not (Previewing) -and ((Get-Date) - $script:phoneAt).TotalSeconds -gt $(if ($script:phone -eq 'ok') { 10 } else { 30 })) { CheckPhone }
   $hold = Holding; $u.hold.Content = if ($hold) { '▶  Продовжити  F9' } else { '❚❚  Сценарій  F9' }; $u.hold.Background = if ($hold) { $C.amber } else { $C.card }; $u.hold.Foreground = if ($hold) { $C.black } else { $C.white }
   # chips: during a take green = recorder process alive
   $live = @{}; if ($d -and (Test-Path "$d\.procs")) { Get-Content "$d\.procs" | ForEach-Object { $k, $id = "$_" -split ' '; if ($k -and $id -and (Get-Process -Id $id -ErrorAction SilentlyContinue)) { $live[$k] = $true } } }
